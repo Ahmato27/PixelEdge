@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +45,10 @@ fun ShortcutIconView(
   iconShape: IconShapeStyle,
   appsRepository: InstalledAppsRepository,
   size: Dp = 54.dp,
+  notificationCount: Int = 0,
+  showNotificationCount: Boolean = false,
+  badgeColor: Color = Color(0xFFA8C7FA),
+  badgeBorderColor: Color = Color(0xFF141820),
   modifier: Modifier = Modifier,
 ) {
   val shape = iconShapeForStyle(iconShape)
@@ -63,10 +69,11 @@ fun ShortcutIconView(
         }
     }
 
-  Box(
-    modifier = modifier.size(size).clip(shape),
-    contentAlignment = Alignment.Center,
-  ) {
+  Box(modifier = modifier.size(size)) {
+    Box(
+      modifier = Modifier.fillMaxSize().clip(shape),
+      contentAlignment = Alignment.Center,
+    ) {
     when {
       item.iconSource == IconSourceType.CUSTOM_IMAGE && item.customImagePath.isNotEmpty() -> {
         AsyncImage(
@@ -137,6 +144,42 @@ fun ShortcutIconView(
             modifier = Modifier.size(size * 0.50f),
           )
         }
+      }
+    }
+    }
+
+    if (notificationCount > 0) {
+      val badgeText = if (notificationCount > 99) "99+" else notificationCount.toString()
+      if (showNotificationCount) {
+        Box(
+          modifier =
+            Modifier.align(Alignment.TopEnd)
+              .offset(x = 4.dp, y = (-4).dp)
+              .clip(CircleShape)
+              .background(badgeColor)
+              .border(1.5.dp, badgeBorderColor, CircleShape)
+              .padding(horizontal = 4.5.dp, vertical = 1.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = badgeText,
+            color = Color(0xFF0A1424),
+            fontSize = 9.5.sp,
+            lineHeight = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+          )
+        }
+      } else {
+        Box(
+          modifier =
+            Modifier.align(Alignment.TopEnd)
+              .offset(x = 2.dp, y = (-2).dp)
+              .size(11.dp)
+              .clip(CircleShape)
+              .background(badgeColor)
+              .border(1.5.dp, badgeBorderColor, CircleShape)
+        )
       }
     }
   }

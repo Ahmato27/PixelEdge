@@ -424,6 +424,9 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
                 onUpdateStatusShowBattery = viewModel::updateStatusShowBattery,
                 onUpdateStatusHeaderStyle = viewModel::updateStatusHeaderStyle,
                 onUpdateShowQuickSliders = viewModel::updateShowQuickSliders,
+                onUpdateShowMediaControls = viewModel::updateShowMediaControls,
+                onUpdateShowNotificationBadges = viewModel::updateShowNotificationBadges,
+                onUpdateShowNotificationCount = viewModel::updateShowNotificationCount,
                 onBack = { navController.popBackStack() },
               )
             }

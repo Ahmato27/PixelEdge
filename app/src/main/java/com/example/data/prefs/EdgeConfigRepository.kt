@@ -80,6 +80,9 @@ class EdgeConfigRepository(private val context: Context) {
     val SEARCH_SHOW_CATEGORY_CHIPS = booleanPreferencesKey("search_show_category_chips")
     val SEARCH_AUTO_FOCUS_ON_OPEN = booleanPreferencesKey("search_auto_focus_on_open")
     val SEARCH_WEB_ENGINE = stringPreferencesKey("search_web_engine")
+    val SHOW_MEDIA_CONTROLS = booleanPreferencesKey("show_media_controls")
+    val SHOW_NOTIFICATION_BADGES = booleanPreferencesKey("show_notification_badges")
+    val SHOW_NOTIFICATION_COUNT = booleanPreferencesKey("show_notification_count")
   }
 
   private fun readConfig(prefs: Preferences): EdgeLauncherConfig {
@@ -173,6 +176,9 @@ class EdgeConfigRepository(private val context: Context) {
         prefs[Keys.SEARCH_WEB_ENGINE]?.let {
           runCatching { SearchWebEngine.valueOf(it) }.getOrNull()
         } ?: SearchWebEngine.GOOGLE,
+      showMediaControls = prefs[Keys.SHOW_MEDIA_CONTROLS] ?: true,
+      showNotificationBadges = prefs[Keys.SHOW_NOTIFICATION_BADGES] ?: true,
+      showNotificationCount = prefs[Keys.SHOW_NOTIFICATION_COUNT] ?: false,
     )
   }
 
@@ -237,6 +243,9 @@ class EdgeConfigRepository(private val context: Context) {
       prefs[Keys.SEARCH_SHOW_CATEGORY_CHIPS] = updated.searchShowCategoryChips
       prefs[Keys.SEARCH_AUTO_FOCUS_ON_OPEN] = updated.searchAutoFocusOnOpen
       prefs[Keys.SEARCH_WEB_ENGINE] = updated.searchWebEngine.name
+      prefs[Keys.SHOW_MEDIA_CONTROLS] = updated.showMediaControls
+      prefs[Keys.SHOW_NOTIFICATION_BADGES] = updated.showNotificationBadges
+      prefs[Keys.SHOW_NOTIFICATION_COUNT] = updated.showNotificationCount
     }
   }
 }
