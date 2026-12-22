@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SwipeLeft
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.TouchApp
@@ -63,6 +64,7 @@ import com.example.model.AppThemeMode
 import com.example.model.EdgeLauncherConfig
 import com.example.model.EdgeSide
 import com.example.model.HandleStyle
+import com.example.notifications.NotificationListenerState
 import com.example.model.IconShapeStyle
 import com.example.model.SidebarAccentPalette
 import com.example.model.SidebarLayoutStyle
@@ -485,6 +487,9 @@ fun StatusBarSettingsScreen(
   onUpdateStatusShowBattery: (Boolean) -> Unit,
   onUpdateStatusHeaderStyle: (StatusHeaderStyle) -> Unit,
   onUpdateShowQuickSliders: (Boolean) -> Unit,
+  onUpdateShowMediaControls: (Boolean) -> Unit,
+  onUpdateShowNotificationBadges: (Boolean) -> Unit,
+  onUpdateShowNotificationCount: (Boolean) -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -493,6 +498,9 @@ fun StatusBarSettingsScreen(
   val (accentPrimary, _, accentContainer) = resolveSidebarAccent(config)
 
   var hasCalPermission by remember { mutableStateOf(hasCalendarPermission(context)) }
+  var hasNotificationAccess by remember {
+    mutableStateOf(NotificationListenerState.isNotificationAccessEnabled(context))
+  }
   var adaptiveBrightnessEnabled by remember {
     mutableStateOf(readAdaptiveBrightnessEnabled(context))
   }
@@ -511,6 +519,7 @@ fun StatusBarSettingsScreen(
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
         hasCalPermission = hasCalendarPermission(context)
+        hasNotificationAccess = NotificationListenerState.isNotificationAccessEnabled(context)
         adaptiveBrightnessEnabled = readAdaptiveBrightnessEnabled(context)
       }
     }
@@ -767,6 +776,89 @@ fun StatusBarSettingsScreen(
             },
             testTag = "adaptive_brightness_switch",
           )
+        }
+      }
+    }
+
+    item {
+      SubPageSection {
+        SettingBlockHeader(
+          title = "Notifications & Media",
+          description =
+            "Uses Android Notification Access for live Now Playing controls and app icon badges.",
+        )
+        SettingGroupCard {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier.weight(1f),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint =
+                  if (hasNotificationAccess) accentPrimary
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+              )
+              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                  text = "Notification Access",
+                  style = MaterialTheme.typography.titleSmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text =
+                    if (hasNotificationAccess) "Enabled — reading media & unread badges."
+                    else "Required to detect playing media and unread app badges.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            FilledTonalButton(
+              onClick = { NotificationListenerState.openNotificationAccessSettings(context) },
+              shape = CircleShape,
+              modifier = Modifier.testTag("open_notification_access_button"),
+            ) {
+              Text(if (hasNotificationAccess) "Manage" else "Allow")
+            }
+          }
+          GroupDivider()
+          ExpressiveToggleRow(
+            title = "Live Media Controls",
+            description =
+              "Shows album art, track info, and playback controls when media is active.",
+            checked = config.showMediaControls,
+            onCheckedChange = onUpdateShowMediaControls,
+            testTag = "media_controls_switch",
+          )
+          GroupDivider()
+          ExpressiveToggleRow(
+            title = "Icon Notification Indicators",
+            description = "Displays an unread indicator on app icons in the sidebar.",
+            checked = config.showNotificationBadges,
+            onCheckedChange = onUpdateShowNotificationBadges,
+            testTag = "notification_badges_switch",
+          )
+          AnimatedVisibility(visible = config.showNotificationBadges) {
+            Column {
+              GroupDivider()
+              ExpressiveToggleRow(
+                title = "Show Unread Count",
+                description = "Display the number of unread notifications instead of a dot.",
+                checked = config.showNotificationCount,
+                onCheckedChange = onUpdateShowNotificationCount,
+                testTag = "notification_count_switch",
+              )
+            }
+          }
         }
       }
     }

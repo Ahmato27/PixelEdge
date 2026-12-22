@@ -132,6 +132,9 @@ data class EdgeLauncherConfig(
   val searchShowCategoryChips: Boolean = true,
   val searchAutoFocusOnOpen: Boolean = false,
   val searchWebEngine: SearchWebEngine = SearchWebEngine.GOOGLE,
+  val showMediaControls: Boolean = true,
+  val showNotificationBadges: Boolean = true,
+  val showNotificationCount: Boolean = false,
 ) {
   companion object {
     const val MAX_QUICK_TOGGLES = 5

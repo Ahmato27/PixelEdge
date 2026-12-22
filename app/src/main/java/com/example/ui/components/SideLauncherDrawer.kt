@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.zIndex
 import com.example.data.apps.InstalledAppsRepository
 import com.example.data.search.SearchResultCategory
@@ -100,9 +101,11 @@ import com.example.model.EdgeSide
 import com.example.model.GridPageWithShortcuts
 import com.example.model.InstalledAppInfo
 import com.example.model.ShortcutItem
+import com.example.model.ShortcutType
 import com.example.model.SidebarLayoutStyle
 import com.example.model.SidebarOpenAnimation
 import com.example.model.SidebarSurfaceStyle
+import com.example.notifications.NotificationListenerState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -136,6 +139,8 @@ fun SideLauncherOverlay(
   var selectedSearchCategory by remember { mutableStateOf(SearchResultCategory.ALL) }
   var cachedInstalledApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
   val isSearchExpanded = config.showOverlaySearchBar && (searchFocused || searchQuery.isNotEmpty())
+  val notificationCounts by NotificationListenerState.notificationCounts.collectAsState()
+  val activeMedia by NotificationListenerState.activeMedia.collectAsState()
 
   LaunchedEffect(openSlidersSignal) {
     if (openSlidersSignal > 0 && config.shouldShowQuickControls) {
@@ -151,7 +156,9 @@ fun SideLauncherOverlay(
     }
   }
   LaunchedEffect(visible) {
-    if (!visible) {
+    if (visible) {
+      NotificationListenerState.refresh()
+    } else {
       quickSlidersExpanded = false
       weekEventsExpanded = false
       searchQuery = ""
@@ -617,6 +624,7 @@ fun SideLauncherOverlay(
               accentPrimary = accentPrimary,
               isLiquidGlass = isLiquidGlass,
               dismissProgress = dismissProgress,
+              notificationCounts = notificationCounts,
               appsRepository = appsRepository,
               onLaunchShortcut = onLaunchShortcut,
             )
@@ -646,7 +654,7 @@ fun SideLauncherOverlay(
               .zIndex(if (weekEventsExpanded) 18f else 14f),
         )
 
-        // Bottom dock: collapsible sliders + quick settings toggles + bottom universal search bar
+        // Bottom dock: live media card + collapsible sliders + quick settings toggles + search bar
         Column(
           modifier =
             Modifier.align(Alignment.BottomCenter)
@@ -684,6 +692,18 @@ fun SideLauncherOverlay(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+              OverlayMediaCard(
+                overlayVisible = visible,
+                media = activeMedia,
+                config = config,
+                accentPrimary = accentPrimary,
+                contentColor = contentColor,
+                surfaceBrush = surfaceBrush,
+                borderColor = borderColor,
+                dismissProgress = dismissProgress,
+                onAppOpened = { if (config.autoCloseOnLaunch) onDismiss() },
+              )
+
               if (showBottomHorizontalSliders) {
                 CollapsibleHorizontalSlidersCard(
                   overlayVisible = visible,
@@ -780,6 +800,7 @@ private fun CenteredGridItem(
   surfaceBrush: Brush,
   isLiquidGlass: Boolean,
   dismissProgress: Float,
+  notificationCount: Int = 0,
   appsRepository: InstalledAppsRepository,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -919,6 +940,7 @@ private fun CenteredGridItem(
           }
         },
   ) {
+    val effectiveBadgeCount = if (config.showNotificationBadges) notificationCount else 0
     when {
       isTiles -> {
         Column(
@@ -934,6 +956,9 @@ private fun CenteredGridItem(
             iconShape = config.iconShape,
             appsRepository = appsRepository,
             size = if (config.showLabels) 42.dp else 46.dp,
+            notificationCount = effectiveBadgeCount,
+            showNotificationCount = config.showNotificationCount,
+            badgeColor = accentPrimary,
           )
           if (config.showLabels) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -971,6 +996,9 @@ private fun CenteredGridItem(
               iconShape = config.iconShape,
               appsRepository = appsRepository,
               size = 30.dp,
+              notificationCount = effectiveBadgeCount,
+              showNotificationCount = config.showNotificationCount,
+              badgeColor = accentPrimary,
             )
           }
           if (config.showLabels) {
@@ -1011,6 +1039,9 @@ private fun CenteredGridItem(
             iconShape = config.iconShape,
             appsRepository = appsRepository,
             size = 38.dp,
+            notificationCount = effectiveBadgeCount,
+            showNotificationCount = config.showNotificationCount,
+            badgeColor = accentPrimary,
           )
           if (config.showLabels) {
             Spacer(modifier = Modifier.width(10.dp))
@@ -1044,6 +1075,7 @@ private fun CenteredGridSidebar(
   accentPrimary: Color,
   isLiquidGlass: Boolean,
   dismissProgress: Float = 0f,
+  notificationCounts: Map<String, Int> = emptyMap(),
   appsRepository: InstalledAppsRepository,
   onLaunchShortcut: (ShortcutItem) -> Unit,
 ) {
@@ -1126,6 +1158,9 @@ private fun CenteredGridSidebar(
                   surfaceBrush = surfaceBrush,
                   isLiquidGlass = isLiquidGlass,
                   dismissProgress = dismissProgress,
+                  notificationCount =
+                    if (item.type == ShortcutType.APP) notificationCounts[item.targetPackage] ?: 0
+                    else 0,
                   appsRepository = appsRepository,
                   onClick = { onLaunchShortcut(item) },
                   modifier = Modifier.weight(1f),
@@ -1161,6 +1196,9 @@ private fun CenteredGridSidebar(
                 surfaceBrush = surfaceBrush,
                 isLiquidGlass = isLiquidGlass,
                 dismissProgress = dismissProgress,
+                notificationCount =
+                  if (item.type == ShortcutType.APP) notificationCounts[item.targetPackage] ?: 0
+                  else 0,
                 appsRepository = appsRepository,
                 onClick = { onLaunchShortcut(item) },
                 modifier = Modifier.weight(1f),

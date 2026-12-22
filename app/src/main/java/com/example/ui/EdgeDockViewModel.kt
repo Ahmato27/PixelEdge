@@ -208,6 +208,15 @@ class EdgeDockViewModel(application: Application) : AndroidViewModel(application
   fun updateStatusHeaderStyle(style: com.example.model.StatusHeaderStyle) = updateConfig {
     it.copy(statusHeaderStyle = style)
   }
+  fun updateShowMediaControls(enabled: Boolean) = updateConfig {
+    it.copy(showMediaControls = enabled)
+  }
+  fun updateShowNotificationBadges(enabled: Boolean) = updateConfig {
+    it.copy(showNotificationBadges = enabled)
+  }
+  fun updateShowNotificationCount(enabled: Boolean) = updateConfig {
+    it.copy(showNotificationCount = enabled)
+  }
   fun updateShowOverlaySearchBar(enabled: Boolean) = updateConfig {
     it.copy(showOverlaySearchBar = enabled)
   }

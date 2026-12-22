@@ -21,6 +21,7 @@
     <string name="notification_text">Swipe from the %1$s edge to open your shortcut dock.</string>
     <string name="notification_text_hidden_landscape">Hidden while in landscape orientation.</string>
     <string name="notification_action_stop">Pause</string>
+    <string name="notification_listener_label">PixelEdge Media &amp; Badges</string>
 
     <!-- Grids & Shortcuts -->
     <string name="add_shortcut">Add Shortcut</string>
