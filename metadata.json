@@ -1,0 +1,6 @@
+{
+  "name": "PixelEdge",
+  "description": "A sleek Pixel-inspired side launcher activated via customizable edge gestures with custom shortcut grids and app icon customization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
