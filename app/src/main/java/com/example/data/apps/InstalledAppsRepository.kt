@@ -133,6 +133,15 @@ class InstalledAppsRepository(private val context: Context) {
         category = "Media",
       ),
       SystemActionTemplate(
+        actionId = "action://media_player",
+        label = "Media Player",
+        subtitle = "Open your default music app",
+        defaultIconKey = "music",
+        defaultBgHex = 0xFF24243D,
+        defaultTintHex = 0xFFD0BCFF,
+        category = "Media",
+      ),
+      SystemActionTemplate(
         actionId = "action://cast",
         label = "Cast Screen",
         subtitle = "Mirror to TV or wireless display",
@@ -597,6 +606,55 @@ class InstalledAppsRepository(private val context: Context) {
       .getOrDefault(false)
   }
 
+  /**
+   * Resolves the label of the device's default music app via zero-permission `CATEGORY_APP_MUSIC`
+   * intent matching, returning null if only a generic resolver or none is found.
+   */
+  fun resolveDefaultMediaPlayerLabel(): String? {
+    val pm = context.packageManager
+    val candidates =
+      listOf(
+        Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC),
+        Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER),
+      )
+    for (intent in candidates) {
+      val resolved = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrNull()
+      val pkg = resolved?.activityInfo?.packageName ?: continue
+      if (pkg == "android" || pkg == "com.android.internal.app" || pkg == context.packageName) {
+        continue
+      }
+      val label = runCatching { resolved.loadLabel(pm)?.toString()?.trim() }.getOrNull()
+      if (!label.isNullOrEmpty()) return label
+    }
+    return null
+  }
+
+  /** Builds a zero-permission launch intent for the user's default media player app. */
+  fun buildDefaultMediaPlayerIntent(): Intent? {
+    val pm = context.packageManager
+    val selectorIntent =
+      Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+    if (runCatching { pm.resolveActivity(selectorIntent, 0) != null }.getOrDefault(false)) {
+      return selectorIntent
+    }
+    val legacyIntent = Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER)
+    if (runCatching { pm.resolveActivity(legacyIntent, 0) != null }.getOrDefault(false)) {
+      return legacyIntent
+    }
+    return null
+  }
+
+  /** Opens the device's default music player app via zero-permission intent. */
+  fun launchDefaultMediaPlayer(): Boolean {
+    val intent = buildDefaultMediaPlayerIntent() ?: return false
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    return runCatching {
+        context.startActivity(intent)
+        true
+      }
+      .getOrDefault(false)
+  }
+
   private fun cycleRingerMode(): Boolean {
     return runCatching {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -717,6 +775,8 @@ class InstalledAppsRepository(private val context: Context) {
       "action://notifications" -> Intent(Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS)
       "action://storage" -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
       "action://cast" -> Intent(Settings.ACTION_CAST_SETTINGS)
+      "action://media_player" ->
+        buildDefaultMediaPlayerIntent() ?: Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER)
       "action://camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
       "action://dialer" -> Intent(Intent.ACTION_DIAL)
       "action://alarms" -> Intent(AlarmClock.ACTION_SHOW_ALARMS)

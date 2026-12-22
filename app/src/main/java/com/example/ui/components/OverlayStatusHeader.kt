@@ -554,16 +554,16 @@ fun OverlayStatusHeader(
     AnimatedVisibility(
       visible = !hiddenForSearch,
       enter =
-        fadeIn(tween(durationMillis = 210, delayMillis = 35, easing = FastOutSlowInEasing)) +
+        fadeIn(tween(durationMillis = 210, delayMillis = 75, easing = FastOutSlowInEasing)) +
           scaleIn(
             initialScale = 0.97f,
-            animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = 210, delayMillis = 75, easing = FastOutSlowInEasing),
           ),
       exit =
-        fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing)) +
+        fadeOut(tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
           scaleOut(
             targetScale = 0.97f,
-            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
           ),
     ) {
       Column(
@@ -777,13 +777,14 @@ fun OverlayStatusHeader(
         enter =
           expandVertically(
             expandFrom = Alignment.Top,
-            animationSpec = spring(dampingRatio = 0.88f, stiffness = 250f),
-          ) + fadeIn(tween(220, delayMillis = 30, easing = FastOutSlowInEasing)),
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+          ) + fadeIn(tween(durationMillis = 210, delayMillis = 75, easing = FastOutSlowInEasing)),
         exit =
-          shrinkVertically(
-            shrinkTowards = Alignment.Top,
-            animationSpec = tween(240, easing = FastOutSlowInEasing),
-          ) + fadeOut(tween(150, easing = FastOutSlowInEasing)),
+          fadeOut(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+            shrinkVertically(
+              shrinkTowards = Alignment.Top,
+              animationSpec = tween(durationMillis = 220, delayMillis = 20, easing = FastOutSlowInEasing),
+            ),
       ) {
         ExpandedWeekEventsPanel(
           events = upcomingEvents,

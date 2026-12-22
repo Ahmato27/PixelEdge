@@ -103,6 +103,7 @@ import com.example.ui.screens.GestureSettingsScreen
 import com.example.ui.screens.GridsScreen
 import com.example.ui.screens.HandleGesturesSettingsScreen
 import com.example.ui.screens.MotionSettingsScreen
+import com.example.ui.screens.NotificationsMediaSettingsScreen
 import com.example.ui.screens.QuickTogglesEditorScreen
 import com.example.ui.screens.SearchSettingsScreen
 import com.example.ui.screens.StatusBarSettingsScreen
@@ -113,6 +114,7 @@ const val ROUTE_GESTURE = "gesture"
 const val ROUTE_QUICK_TOGGLES = "quick_toggles"
 const val ROUTE_SETTINGS_APPEARANCE = "settings_appearance"
 const val ROUTE_SETTINGS_STATUS_BAR = "settings_status_bar"
+const val ROUTE_SETTINGS_NOTIFICATIONS_MEDIA = "settings_notifications_media"
 const val ROUTE_SETTINGS_SEARCH = "settings_search"
 const val ROUTE_SETTINGS_MOTION = "settings_motion"
 const val ROUTE_SETTINGS_GESTURES = "settings_gestures"
@@ -144,7 +146,11 @@ private val destinations =
   )
 
 @Composable
-fun EdgeDockApp(viewModel: EdgeDockViewModel) {
+fun EdgeDockApp(
+  viewModel: EdgeDockViewModel,
+  requestedRoute: String? = null,
+  onConsumeRequestedRoute: () -> Unit = {},
+) {
   val config by viewModel.config.collectAsStateWithLifecycle()
   val pages by viewModel.pages.collectAsStateWithLifecycle()
   val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
@@ -176,6 +182,7 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
         viewModel.refreshOverlayPermission()
+        com.example.notifications.EdgeMediaSessionBridge.syncActiveSessions(context)
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -217,6 +224,25 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
     }
   }
 
+  val openSidebarSettingsRoute: () -> Unit = {
+    viewModel.setInAppDrawerOpen(false)
+    val poppedToExisting = navController.popBackStack(ROUTE_GESTURE, inclusive = false)
+    if (!poppedToExisting) {
+      navigateToRoute(ROUTE_GESTURE)
+    }
+  }
+
+  LaunchedEffect(requestedRoute) {
+    if (!requestedRoute.isNullOrEmpty()) {
+      viewModel.setInAppDrawerOpen(false)
+      val poppedToExisting = navController.popBackStack(requestedRoute, inclusive = false)
+      if (!poppedToExisting) {
+        navigateToRoute(requestedRoute)
+      }
+      onConsumeRequestedRoute()
+    }
+  }
+
   BackHandler(enabled = inAppDrawerOpen) {
     viewModel.setInAppDrawerOpen(false)
   }
@@ -230,6 +256,7 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
         currentRoute == ROUTE_QUICK_TOGGLES ||
           currentRoute == ROUTE_SETTINGS_APPEARANCE ||
           currentRoute == ROUTE_SETTINGS_STATUS_BAR ||
+          currentRoute == ROUTE_SETTINGS_NOTIFICATIONS_MEDIA ||
           currentRoute == ROUTE_SETTINGS_SEARCH ||
           currentRoute == ROUTE_SETTINGS_MOTION ||
           currentRoute == ROUTE_SETTINGS_GESTURES
@@ -297,6 +324,7 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
               ROUTE_GESTURE -> 2
               ROUTE_SETTINGS_APPEARANCE,
               ROUTE_SETTINGS_STATUS_BAR,
+              ROUTE_SETTINGS_NOTIFICATIONS_MEDIA,
               ROUTE_SETTINGS_SEARCH,
               ROUTE_SETTINGS_MOTION,
               ROUTE_SETTINGS_GESTURES -> 3
@@ -384,6 +412,9 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
                 config = config,
                 onOpenAppearance = { navController.navigate(ROUTE_SETTINGS_APPEARANCE) },
                 onOpenStatusBar = { navController.navigate(ROUTE_SETTINGS_STATUS_BAR) },
+                onOpenNotificationsMedia = {
+                  navController.navigate(ROUTE_SETTINGS_NOTIFICATIONS_MEDIA)
+                },
                 onOpenSearch = { navController.navigate(ROUTE_SETTINGS_SEARCH) },
                 onOpenMotion = { navController.navigate(ROUTE_SETTINGS_MOTION) },
                 onOpenGestures = { navController.navigate(ROUTE_SETTINGS_GESTURES) },
@@ -404,6 +435,19 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
                 onUpdateBackdropDimIntensity = viewModel::updateBackdropDimIntensity,
                 onUpdateBackgroundBlurEnabled = viewModel::updateBackgroundBlurEnabled,
                 onUpdateBackgroundBlurIntensity = viewModel::updateBackgroundBlurIntensity,
+                onBack = { navController.popBackStack() },
+              )
+            }
+
+            composable(ROUTE_SETTINGS_NOTIFICATIONS_MEDIA) {
+              NotificationsMediaSettingsScreen(
+                config = config,
+                onUpdateShowAppNotificationBadges = viewModel::updateShowAppNotificationBadges,
+                onUpdateStatusShowDnd = viewModel::updateStatusShowDnd,
+                onUpdateShowMediaControlsBar = viewModel::updateShowMediaControlsBar,
+                onUpdateShowMediaAlbumArt = viewModel::updateShowMediaAlbumArt,
+                onUpdateShowMediaWaveform = viewModel::updateShowMediaWaveform,
+                onOpenQuickTogglesEditor = { navController.navigate(ROUTE_QUICK_TOGGLES) },
                 onBack = { navController.popBackStack() },
               )
             }
@@ -432,6 +476,7 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
               SearchSettingsScreen(
                 config = config,
                 onUpdateShowOverlaySearchBar = viewModel::updateShowOverlaySearchBar,
+                onUpdateShowSearchSettingsShortcut = viewModel::updateShowSearchSettingsShortcut,
                 onUpdateSearchIncludeApps = viewModel::updateSearchIncludeApps,
                 onUpdateSearchIncludeShortcuts = viewModel::updateSearchIncludeShortcuts,
                 onUpdateSearchIncludeSettings = viewModel::updateSearchIncludeSettings,
@@ -500,6 +545,7 @@ fun EdgeDockApp(viewModel: EdgeDockViewModel) {
         appsRepository = viewModel.repository.appsRepository,
         onLaunchShortcut = { item -> viewModel.launchShortcut(item) },
         onDismiss = { viewModel.setInAppDrawerOpen(false) },
+        onOpenSidebarSettings = openSidebarSettingsRoute,
         openSlidersSignal = openSlidersSignal,
       )
 

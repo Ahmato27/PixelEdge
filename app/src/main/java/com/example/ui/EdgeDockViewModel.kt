@@ -109,6 +109,9 @@ class EdgeDockViewModel(application: Application) : AndroidViewModel(application
   fun updateAutoClose(enabled: Boolean) = updateConfig { it.copy(autoCloseOnLaunch = enabled) }
   fun updateIconShape(shape: IconShapeStyle) = updateConfig { it.copy(iconShape = shape) }
   fun updateShowLabels(show: Boolean) = updateConfig { it.copy(showLabels = show) }
+  fun updateShowAppNotificationBadges(enabled: Boolean) = updateConfig {
+    it.copy(showAppNotificationBadges = enabled)
+  }
   fun updateThemeMode(mode: AppThemeMode) = updateConfig { it.copy(themeMode = mode) }
   fun updateSidebarSurfaceStyle(style: SidebarSurfaceStyle) = updateConfig {
     it.copy(sidebarSurfaceStyle = style)
@@ -167,6 +170,15 @@ class EdgeDockViewModel(application: Application) : AndroidViewModel(application
   fun updateShowQuickToggleLabels(enabled: Boolean) = updateConfig {
     it.copy(showQuickToggleLabels = enabled)
   }
+  fun updateShowMediaControlsBar(enabled: Boolean) = updateConfig {
+    it.copy(showMediaControlsBar = enabled)
+  }
+  fun updateShowMediaAlbumArt(enabled: Boolean) = updateConfig {
+    it.copy(showMediaAlbumArt = enabled)
+  }
+  fun updateShowMediaWaveform(enabled: Boolean) = updateConfig {
+    it.copy(showMediaWaveform = enabled)
+  }
   fun updateQuickToggleActionIds(ids: List<String>) = updateConfig {
     it.copy(
       quickToggleActionIds = ids.distinct().take(EdgeLauncherConfig.MAX_QUICK_TOGGLES)
@@ -210,6 +222,9 @@ class EdgeDockViewModel(application: Application) : AndroidViewModel(application
   }
   fun updateShowOverlaySearchBar(enabled: Boolean) = updateConfig {
     it.copy(showOverlaySearchBar = enabled)
+  }
+  fun updateShowSearchSettingsShortcut(enabled: Boolean) = updateConfig {
+    it.copy(showSearchSettingsShortcut = enabled)
   }
   fun updateSearchIncludeApps(enabled: Boolean) = updateConfig {
     it.copy(searchIncludeApps = enabled)

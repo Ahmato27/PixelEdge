@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -36,10 +37,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.EdgeLauncherConfig
+import com.example.notifications.EdgeMediaSessionBridge
 import com.example.ui.components.resolveSidebarAccent
 
 @Composable
@@ -47,16 +50,19 @@ fun GestureSettingsScreen(
   config: EdgeLauncherConfig,
   onOpenAppearance: () -> Unit,
   onOpenStatusBar: () -> Unit,
+  onOpenNotificationsMedia: () -> Unit,
   onOpenSearch: () -> Unit,
   onOpenMotion: () -> Unit,
   onOpenGestures: () -> Unit,
   onPreviewSidebar: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
   val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
   val activeEdgeSide = config.effectiveEdgeSide(isLandscape)
   val maxPanelWidth = if (isLandscape) 760.dp else 600.dp
   val (accentPrimary, accentTertiary, accentContainer) = resolveSidebarAccent(config)
+  val notificationAccessGranted = EdgeMediaSessionBridge.isNotificationAccessGranted(context)
 
   val statusSummary = buildString {
     append(if (config.showOverlayStatusHeader) config.statusHeaderStyle.label else "Bar off")
@@ -80,6 +86,12 @@ fun GestureSettingsScreen(
       else "On · ${sources.take(4).joinToString(", ")}"
     }
 
+  val notificationsMediaSummary = buildString {
+    append(if (notificationAccessGranted) "Listener active" else "Access needed")
+    append(if (config.showAppNotificationBadges) " · Badges on" else " · Badges off")
+    append(if (config.showMediaControlsBar) " · Media bar on" else " · Media bar off")
+  }
+
   val gestureSummary =
     "${activeEdgeSide.label} · ${config.handleStyle.label}" +
       when {
@@ -95,7 +107,7 @@ fun GestureSettingsScreen(
         start = 20.dp,
         end = 20.dp,
         top = 12.dp,
-        bottom = if (isLandscape) 24.dp else 96.dp,
+        bottom = if (isLandscape) 24.dp else 112.dp,
       ),
     verticalArrangement = Arrangement.spacedBy(10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -146,6 +158,18 @@ fun GestureSettingsScreen(
         accent = accentTertiary,
         onClick = onOpenStatusBar,
         testTag = "settings_nav_status_bar",
+        maxWidth = maxPanelWidth,
+      )
+    }
+
+    item {
+      SettingsHubCard(
+        icon = Icons.Rounded.NotificationsActive,
+        title = "Notifications & Media",
+        summary = notificationsMediaSummary,
+        accent = accentPrimary,
+        onClick = onOpenNotificationsMedia,
+        testTag = "settings_nav_notifications_media",
         maxWidth = maxPanelWidth,
       )
     }

@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -591,6 +592,7 @@ private fun CenteredGridMirrorCard(
   val density = LocalDensity.current
   val spacingPx = with(density) { 10.dp.toPx() }
   val gridState = rememberLazyGridState()
+  val appBadgeCounts by com.example.ui.components.AppNotificationBadgeStore.badgeCounts.collectAsState()
 
   var localShortcuts by remember { mutableStateOf(shortcuts) }
   var draggingId by remember { mutableStateOf<Long?>(null) }
@@ -767,6 +769,12 @@ private fun CenteredGridMirrorCard(
                 }
               },
         ) {
+          val badgeCount =
+            if (config.showAppNotificationBadges && item.type == com.example.model.ShortcutType.APP) {
+              appBadgeCounts[item.targetPackage] ?: 0
+            } else {
+              0
+            }
           when {
             isTiles -> {
               Column(
@@ -782,6 +790,8 @@ private fun CenteredGridMirrorCard(
                   iconShape = config.iconShape,
                   appsRepository = appsRepository,
                   size = if (config.showLabels) 38.dp else 42.dp,
+                  showNotificationBadge = config.showAppNotificationBadges,
+                  badgeCount = badgeCount,
                 )
                 if (config.showLabels) {
                   Spacer(modifier = Modifier.height(6.dp))
@@ -816,6 +826,8 @@ private fun CenteredGridMirrorCard(
                     iconShape = config.iconShape,
                     appsRepository = appsRepository,
                     size = 28.dp,
+                    showNotificationBadge = config.showAppNotificationBadges,
+                    badgeCount = badgeCount,
                   )
                 }
                 if (config.showLabels) {
@@ -851,6 +863,8 @@ private fun CenteredGridMirrorCard(
                   iconShape = config.iconShape,
                   appsRepository = appsRepository,
                   size = 34.dp,
+                  showNotificationBadge = config.showAppNotificationBadges,
+                  badgeCount = badgeCount,
                 )
                 if (config.showLabels) {
                   Spacer(modifier = Modifier.width(8.dp))

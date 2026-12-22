@@ -39,6 +39,7 @@ class EdgeConfigRepository(private val context: Context) {
     val AUTO_CLOSE_ON_LAUNCH = booleanPreferencesKey("auto_close_on_launch")
     val ICON_SHAPE = stringPreferencesKey("icon_shape")
     val SHOW_LABELS = booleanPreferencesKey("show_labels")
+    val SHOW_APP_NOTIFICATION_BADGES = booleanPreferencesKey("show_app_notification_badges")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val SIDEBAR_SURFACE_STYLE = stringPreferencesKey("sidebar_surface_style")
     val SIDEBAR_ACCENT_PALETTE = stringPreferencesKey("sidebar_accent_palette")
@@ -57,6 +58,9 @@ class EdgeConfigRepository(private val context: Context) {
     val HIDE_IN_LANDSCAPE = booleanPreferencesKey("hide_in_landscape")
     val SHOW_QUICK_TOGGLES_ROW = booleanPreferencesKey("show_quick_toggles_row")
     val SHOW_QUICK_TOGGLE_LABELS = booleanPreferencesKey("show_quick_toggle_labels")
+    val SHOW_MEDIA_CONTROLS_BAR = booleanPreferencesKey("show_media_controls_bar")
+    val SHOW_MEDIA_ALBUM_ART = booleanPreferencesKey("show_media_album_art")
+    val SHOW_MEDIA_WAVEFORM = booleanPreferencesKey("show_media_waveform")
     val QUICK_TOGGLE_ACTION_IDS = stringPreferencesKey("quick_toggle_action_ids")
     val SHOW_OVERLAY_STATUS_HEADER = booleanPreferencesKey("show_overlay_status_header")
     val STATUS_SHOW_DATE = booleanPreferencesKey("status_show_date")
@@ -71,6 +75,7 @@ class EdgeConfigRepository(private val context: Context) {
     val STATUS_SHOW_BATTERY = booleanPreferencesKey("status_show_battery")
     val STATUS_HEADER_STYLE = stringPreferencesKey("status_header_style")
     val SHOW_OVERLAY_SEARCH_BAR = booleanPreferencesKey("show_overlay_search_bar")
+    val SHOW_SEARCH_SETTINGS_SHORTCUT = booleanPreferencesKey("show_search_settings_shortcut")
     val SEARCH_INCLUDE_APPS = booleanPreferencesKey("search_include_apps")
     val SEARCH_INCLUDE_SHORTCUTS = booleanPreferencesKey("search_include_shortcuts")
     val SEARCH_INCLUDE_SETTINGS = booleanPreferencesKey("search_include_settings")
@@ -100,6 +105,7 @@ class EdgeConfigRepository(private val context: Context) {
         prefs[Keys.ICON_SHAPE]?.let { runCatching { IconShapeStyle.valueOf(it) }.getOrNull() }
           ?: IconShapeStyle.CIRCLE,
       showLabels = prefs[Keys.SHOW_LABELS] ?: true,
+      showAppNotificationBadges = prefs[Keys.SHOW_APP_NOTIFICATION_BADGES] ?: false,
       themeMode =
         prefs[Keys.THEME_MODE]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
           ?: AppThemeMode.PIXEL_DARK,
@@ -137,6 +143,9 @@ class EdgeConfigRepository(private val context: Context) {
       hideInLandscape = prefs[Keys.HIDE_IN_LANDSCAPE] ?: false,
       showQuickTogglesRow = prefs[Keys.SHOW_QUICK_TOGGLES_ROW] ?: true,
       showQuickToggleLabels = prefs[Keys.SHOW_QUICK_TOGGLE_LABELS] ?: true,
+      showMediaControlsBar = prefs[Keys.SHOW_MEDIA_CONTROLS_BAR] ?: true,
+      showMediaAlbumArt = prefs[Keys.SHOW_MEDIA_ALBUM_ART] ?: true,
+      showMediaWaveform = prefs[Keys.SHOW_MEDIA_WAVEFORM] ?: true,
       quickToggleActionIds =
         prefs[Keys.QUICK_TOGGLE_ACTION_IDS]
           ?.split(",")
@@ -161,6 +170,7 @@ class EdgeConfigRepository(private val context: Context) {
           runCatching { StatusHeaderStyle.valueOf(it) }.getOrNull()
         } ?: StatusHeaderStyle.PILL,
       showOverlaySearchBar = prefs[Keys.SHOW_OVERLAY_SEARCH_BAR] ?: true,
+      showSearchSettingsShortcut = prefs[Keys.SHOW_SEARCH_SETTINGS_SHORTCUT] ?: true,
       searchIncludeApps = prefs[Keys.SEARCH_INCLUDE_APPS] ?: true,
       searchIncludeShortcuts = prefs[Keys.SEARCH_INCLUDE_SHORTCUTS] ?: true,
       searchIncludeSettings = prefs[Keys.SEARCH_INCLUDE_SETTINGS] ?: true,
@@ -192,6 +202,7 @@ class EdgeConfigRepository(private val context: Context) {
       prefs[Keys.AUTO_CLOSE_ON_LAUNCH] = updated.autoCloseOnLaunch
       prefs[Keys.ICON_SHAPE] = updated.iconShape.name
       prefs[Keys.SHOW_LABELS] = updated.showLabels
+      prefs[Keys.SHOW_APP_NOTIFICATION_BADGES] = updated.showAppNotificationBadges
       prefs[Keys.THEME_MODE] = updated.themeMode.name
       prefs[Keys.SIDEBAR_SURFACE_STYLE] = updated.sidebarSurfaceStyle.name
       prefs[Keys.SIDEBAR_ACCENT_PALETTE] = updated.sidebarAccentPalette.name
@@ -210,6 +221,9 @@ class EdgeConfigRepository(private val context: Context) {
       prefs[Keys.HIDE_IN_LANDSCAPE] = updated.hideInLandscape
       prefs[Keys.SHOW_QUICK_TOGGLES_ROW] = updated.showQuickTogglesRow
       prefs[Keys.SHOW_QUICK_TOGGLE_LABELS] = updated.showQuickToggleLabels
+      prefs[Keys.SHOW_MEDIA_CONTROLS_BAR] = updated.showMediaControlsBar
+      prefs[Keys.SHOW_MEDIA_ALBUM_ART] = updated.showMediaAlbumArt
+      prefs[Keys.SHOW_MEDIA_WAVEFORM] = updated.showMediaWaveform
       prefs[Keys.QUICK_TOGGLE_ACTION_IDS] =
         updated.quickToggleActionIds
           .distinct()
@@ -228,6 +242,7 @@ class EdgeConfigRepository(private val context: Context) {
       prefs[Keys.STATUS_SHOW_BATTERY] = updated.statusShowBattery
       prefs[Keys.STATUS_HEADER_STYLE] = updated.statusHeaderStyle.name
       prefs[Keys.SHOW_OVERLAY_SEARCH_BAR] = updated.showOverlaySearchBar
+      prefs[Keys.SHOW_SEARCH_SETTINGS_SHORTCUT] = updated.showSearchSettingsShortcut
       prefs[Keys.SEARCH_INCLUDE_APPS] = updated.searchIncludeApps
       prefs[Keys.SEARCH_INCLUDE_SHORTCUTS] = updated.searchIncludeShortcuts
       prefs[Keys.SEARCH_INCLUDE_SETTINGS] = updated.searchIncludeSettings

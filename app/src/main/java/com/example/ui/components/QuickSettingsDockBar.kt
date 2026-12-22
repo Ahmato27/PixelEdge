@@ -61,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +72,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +106,7 @@ fun compactQuickToggleLabel(label: String): String =
     "Play / Pause" -> "Play"
     "Next Track" -> "Next"
     "Prev Track" -> "Prev"
+    "Media Player" -> "Player"
     "Cast Screen" -> "Cast"
     "Airplane Mode" -> "Airplane"
     "Do Not Disturb" -> "DND"
@@ -138,15 +141,24 @@ fun QuickSettingsTogglesDock(
         .mapNotNull { appsRepository.findSystemAction(it) }
         .take(EdgeLauncherConfig.MAX_QUICK_TOGGLES)
     }
-  if (!config.showQuickTogglesRow || templates.isEmpty()) return
+  val showTogglesRow = config.showQuickTogglesRow && templates.isNotEmpty()
+  if (!showTogglesRow && !config.showMediaControlsBar) return
 
+  val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
   val isLiquidGlass = config.sidebarSurfaceStyle == SidebarSurfaceStyle.LIQUID_GLASS
   var stateRevision by remember { mutableIntStateOf(0) }
   val systemMusicPlaying by rememberSystemMusicPlaying(overlayVisible)
+  val mediaSession by com.example.notifications.EdgeMediaSessionBridge.mediaState.collectAsState()
   var isMusicPlaying by remember { mutableStateOf(systemMusicPlaying) }
   var lastObservedSystemPlaying by remember { mutableStateOf<Boolean?>(null) }
   var lastPlayToggleUptimeMs by remember { mutableLongStateOf(0L) }
+
+  LaunchedEffect(overlayVisible) {
+    if (overlayVisible) {
+      com.example.notifications.EdgeMediaSessionBridge.syncActiveSessions(context)
+    }
+  }
 
   LaunchedEffect(overlayVisible, systemMusicPlaying) {
     val nowUptime = android.os.SystemClock.uptimeMillis()
@@ -168,6 +180,11 @@ fun QuickSettingsTogglesDock(
     }
     lastObservedSystemPlaying = systemMusicPlaying
   }
+
+  val effectiveMediaPlaying = mediaSession?.isPlaying ?: isMusicPlaying
+  val showMediaPlayerBar =
+    config.showMediaControlsBar && (effectiveMediaPlaying || mediaSession != null)
+  if (!showTogglesRow && !showMediaPlayerBar) return
 
   val easedDismiss = FastOutSlowInEasing.transform(dismissProgress.coerceIn(0f, 1f))
 
@@ -209,28 +226,68 @@ fun QuickSettingsTogglesDock(
           .testTag("quick_toggles_dock"),
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {
+        val defaultPlayerLabel =
+          remember(appsRepository) { appsRepository.resolveDefaultMediaPlayerLabel() }
         AnimatedVisibility(
-          visible = isMusicPlaying,
+          visible = showMediaPlayerBar,
           enter =
             expandVertically(
               expandFrom = Alignment.Bottom,
-              animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
-            ) + fadeIn(tween(180, easing = FastOutSlowInEasing)),
+              animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            ) + fadeIn(tween(durationMillis = 190, delayMillis = 45, easing = FastOutSlowInEasing)),
           exit =
-            fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+            fadeOut(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
               shrinkVertically(
                 shrinkTowards = Alignment.Bottom,
-                animationSpec = tween(200, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 200, delayMillis = 25, easing = FastOutSlowInEasing),
               ),
         ) {
           QuickSettingsMusicVisualizer(
             accentPrimary = accentPrimary,
             accentTertiary = accentTertiary,
             contentColor = contentColor,
+            isPlaying = effectiveMediaPlaying,
+            playerLabel = mediaSession?.appLabel ?: defaultPlayerLabel,
+            trackTitle = mediaSession?.title,
+            trackArtist = mediaSession?.artist,
+            albumArt = if (config.showMediaAlbumArt) mediaSession?.albumArt else null,
+            showWaveform = config.showMediaWaveform,
+            showBottomDivider = showTogglesRow,
+            onPreviousTrack = {
+              if (config.hapticFeedback) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
+              com.example.notifications.EdgeMediaSessionBridge.skipToPrevious(appsRepository)
+            },
+            onPlayPause = {
+              if (config.hapticFeedback) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
+              lastPlayToggleUptimeMs = android.os.SystemClock.uptimeMillis()
+              if (mediaSession == null) {
+                isMusicPlaying = !isMusicPlaying
+              }
+              com.example.notifications.EdgeMediaSessionBridge.togglePlayPause(appsRepository)
+              stateRevision++
+            },
+            onNextTrack = {
+              if (config.hapticFeedback) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
+              com.example.notifications.EdgeMediaSessionBridge.skipToNext(appsRepository)
+            },
+            onOpenMediaPlayer = {
+              if (config.hapticFeedback) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
+              com.example.notifications.EdgeMediaSessionBridge.openPlayer(context, appsRepository)
+              onToggleExecuted("action://media_player", false)
+            },
             modifier = Modifier.testTag("quick_toggles_music_visualizer"),
           )
         }
 
+        if (showTogglesRow) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -240,7 +297,7 @@ fun QuickSettingsTogglesDock(
             val isPlayPauseAction = action.actionId == "action://play_pause"
             val isActive =
               if (isPlayPauseAction) {
-                isMusicPlaying
+                effectiveMediaPlaying
               } else {
                 remember(action.actionId, stateRevision) {
                   appsRepository.readQuickToggleActiveState(action.actionId)
@@ -270,13 +327,13 @@ fun QuickSettingsTogglesDock(
               )
             val displayLabel =
               if (isPlayPauseAction) {
-                if (isMusicPlaying) "Pause" else "Play"
+                if (effectiveMediaPlaying) "Pause" else "Play"
               } else {
                 compactQuickToggleLabel(action.label)
               }
             val semanticLabel =
               if (isPlayPauseAction) {
-                if (isMusicPlaying) "Pause" else "Play"
+                if (effectiveMediaPlaying) "Pause" else "Play"
               } else {
                 action.label
               }
@@ -298,9 +355,13 @@ fun QuickSettingsTogglesDock(
                       }
                       if (isPlayPauseAction) {
                         lastPlayToggleUptimeMs = android.os.SystemClock.uptimeMillis()
-                        isMusicPlaying = !isMusicPlaying
+                        if (mediaSession == null) {
+                          isMusicPlaying = !isMusicPlaying
+                        }
+                        com.example.notifications.EdgeMediaSessionBridge.togglePlayPause(appsRepository)
+                      } else {
+                        appsRepository.executeSystemActionById(action.actionId)
                       }
-                      appsRepository.executeSystemActionById(action.actionId)
                       stateRevision++
                       onToggleExecuted(action.actionId, isInstant)
                     },
@@ -326,7 +387,7 @@ fun QuickSettingsTogglesDock(
               ) {
                 if (isPlayPauseAction) {
                   AnimatedContent(
-                    targetState = isMusicPlaying,
+                    targetState = effectiveMediaPlaying,
                     transitionSpec = {
                       (fadeIn(tween(150)) + scaleIn(initialScale = 0.78f, animationSpec = tween(160))) togetherWith
                         (fadeOut(tween(120)) + scaleOut(targetScale = 0.78f, animationSpec = tween(120)))
@@ -365,6 +426,7 @@ fun QuickSettingsTogglesDock(
               }
             }
           }
+        }
         }
       }
     }

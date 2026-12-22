@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +53,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,7 +69,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -123,6 +127,7 @@ fun OverlaySearchDockSection(
   verticalFraction: Float,
   maxResultsHeight: Dp,
   onDismissOverlay: () -> Unit,
+  onOpenSidebarSettings: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   if (!config.showOverlaySearchBar) return
@@ -274,13 +279,13 @@ fun OverlaySearchDockSection(
         enter =
           expandVertically(
             expandFrom = Alignment.Bottom,
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-          ) + fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing)),
+            animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+          ) + fadeIn(tween(durationMillis = 180, delayMillis = 55, easing = FastOutSlowInEasing)),
         exit =
-          fadeOut(tween(durationMillis = 140, easing = FastOutSlowInEasing)) +
+          fadeOut(tween(durationMillis = 125, easing = FastOutSlowInEasing)) +
             shrinkVertically(
               shrinkTowards = Alignment.Bottom,
-              animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+              animationSpec = tween(durationMillis = 180, delayMillis = 20, easing = FastOutSlowInEasing),
             ),
       ) {
         Surface(
@@ -432,92 +437,142 @@ fun OverlaySearchDockSection(
 
       val firstResult = visibleResults.firstOrNull()
 
-      Surface(
-        shape = containerShape,
-        color = Color.Transparent,
-        modifier =
-          Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(containerShape)
-            .background(surfaceBrush)
-            .liquidGlassOverlay(isLiquidGlass, accentPrimary, OVERLAY_CONTAINER_CORNER_DP)
-            .border(1.dp, activeBorderColor, containerShape)
-            .clickable(
-              interactionSource = remember { MutableInteractionSource() },
-              indication = null,
-            ) {
-              runCatching {
-                focusRequester.requestFocus()
-                keyboardController?.show()
-              }
-            }
-            .testTag("overlay_search_bar_card"),
-      ) {
-        Box(
-          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          if (labelAlpha > 0.01f) {
-            Text(
-              text = "Search",
-              fontWeight = FontWeight.Medium,
-              fontSize = 14.sp,
-              letterSpacing = 0.2.sp,
-              color = contentColor.copy(alpha = labelAlpha),
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-            )
-          }
+      val density = LocalDensity.current
+      var searchPillHeightPx by remember { mutableIntStateOf(0) }
+      val searchPillShape = CircleShape
+      val measuredHeightDp = with(density) { searchPillHeightPx.toDp() }
+      val settingsButtonSize =
+        if (searchPillHeightPx > 0) measuredHeightDp.coerceAtLeast(48.dp) else 48.dp
+      val effectivePillCornerDp =
+        if (searchPillHeightPx > 0) {
+          (measuredHeightDp.value / 2f).coerceAtLeast(OVERLAY_CONTAINER_CORNER_DP)
+        } else {
+          OVERLAY_CONTAINER_CORNER_DP
+        }
 
-          BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle =
-              TextStyle(
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Surface(
+          shape = searchPillShape,
+          color = Color.Transparent,
+          modifier =
+            Modifier.weight(1f)
+              .heightIn(min = 48.dp)
+              .onSizeChanged { searchPillHeightPx = it.height }
+              .clip(searchPillShape)
+              .background(surfaceBrush)
+              .liquidGlassOverlay(isLiquidGlass, accentPrimary, effectivePillCornerDp)
+              .border(1.dp, activeBorderColor, searchPillShape)
+              .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+              ) {
+                runCatching {
+                  focusRequester.requestFocus()
+                  keyboardController?.show()
+                }
+              }
+              .testTag("overlay_search_bar_card"),
+        ) {
+          Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            if (labelAlpha > 0.01f) {
+              Text(
+                text = "Search",
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
-                color = contentColor,
-                textAlign = if (query.isEmpty()) TextAlign.Center else TextAlign.Start,
-              ),
-            cursorBrush = SolidColor(accentPrimary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions =
-              KeyboardActions(
-                onSearch = {
-                  if (firstResult != null) {
-                    handleResultClick(firstResult)
-                  }
-                }
-              ),
-            modifier =
-              Modifier.fillMaxWidth()
-                .padding(
-                  start = 20.dp,
-                  end = if (query.isNotEmpty()) 52.dp else 20.dp,
-                  top = 12.dp,
-                  bottom = 12.dp,
-                )
-                .focusRequester(focusRequester)
-                .onFocusChanged { state -> onSearchFocusedChange(state.isFocused) }
-                .testTag("overlay_search_input"),
-          )
+                letterSpacing = 0.2.sp,
+                color = contentColor.copy(alpha = labelAlpha),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+              )
+            }
 
-          androidx.compose.animation.AnimatedVisibility(
-            visible = query.isNotEmpty(),
-            enter = fadeIn(tween(durationMillis = 120, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(durationMillis = 100, easing = FastOutSlowInEasing)),
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
-          ) {
-            IconButton(
-              onClick = { onQueryChange("") },
-              modifier = Modifier.testTag("overlay_search_clear_button"),
+            BasicTextField(
+              value = query,
+              onValueChange = onQueryChange,
+              singleLine = true,
+              textStyle =
+                TextStyle(
+                  fontWeight = FontWeight.Medium,
+                  fontSize = 14.sp,
+                  color = contentColor,
+                  textAlign = if (query.isEmpty()) TextAlign.Center else TextAlign.Start,
+                ),
+              cursorBrush = SolidColor(accentPrimary),
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions =
+                KeyboardActions(
+                  onSearch = {
+                    if (firstResult != null) {
+                      handleResultClick(firstResult)
+                    }
+                  }
+                ),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(
+                    start = 20.dp,
+                    end = if (query.isNotEmpty()) 52.dp else 20.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                  )
+                  .focusRequester(focusRequester)
+                  .onFocusChanged { state -> onSearchFocusedChange(state.isFocused) }
+                  .testTag("overlay_search_input"),
+            )
+
+            androidx.compose.animation.AnimatedVisibility(
+              visible = query.isNotEmpty(),
+              enter = fadeIn(tween(durationMillis = 120, easing = FastOutSlowInEasing)),
+              exit = fadeOut(tween(durationMillis = 100, easing = FastOutSlowInEasing)),
+              modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
             ) {
+              IconButton(
+                onClick = { onQueryChange("") },
+                modifier = Modifier.testTag("overlay_search_clear_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Close,
+                  contentDescription = "Clear search",
+                  tint = contentColor.copy(alpha = 0.78f),
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+            }
+          }
+        }
+
+        if (config.showSearchSettingsShortcut) {
+          Surface(
+            onClick = {
+              if (config.hapticFeedback) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
+              keyboardController?.hide()
+              onOpenSidebarSettings()
+            },
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier =
+              Modifier.size(settingsButtonSize)
+                .clip(CircleShape)
+                .background(surfaceBrush)
+                .liquidGlassOverlay(isLiquidGlass, accentPrimary, effectivePillCornerDp)
+                .border(1.dp, borderColor, CircleShape)
+                .testTag("overlay_search_settings_button"),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
               Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "Clear search",
-                tint = contentColor.copy(alpha = 0.78f),
-                modifier = Modifier.size(18.dp),
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = "Sidebar settings",
+                tint = contentColor.copy(alpha = 0.86f),
+                modifier = Modifier.size(20.dp),
               )
             }
           }

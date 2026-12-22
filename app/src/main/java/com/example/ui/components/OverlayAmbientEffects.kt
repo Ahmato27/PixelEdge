@@ -21,6 +21,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +31,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,14 +61,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlin.math.PI
 import kotlin.math.cos
@@ -185,14 +202,25 @@ fun rememberDeviceChargingState(overlayVisible: Boolean): State<Boolean> {
 }
 
 /**
- * Sleek organic equalizer/waveform bar integrated cleanly inside the top of the bottom
- * Quick Settings dock whenever music is playing.
+ * Sleek interactive media player bar with live organic waveform integrated inside the top of the
+ * bottom Quick Settings dock whenever music or media audio is playing.
  */
 @Composable
 fun QuickSettingsMusicVisualizer(
   accentPrimary: Color,
   accentTertiary: Color,
   contentColor: Color,
+  isPlaying: Boolean = true,
+  playerLabel: String? = null,
+  trackTitle: String? = null,
+  trackArtist: String? = null,
+  albumArt: ImageBitmap? = null,
+  showWaveform: Boolean = true,
+  showBottomDivider: Boolean = true,
+  onPreviousTrack: () -> Unit = {},
+  onPlayPause: () -> Unit = {},
+  onNextTrack: () -> Unit = {},
+  onOpenMediaPlayer: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val infiniteTransition = rememberInfiniteTransition(label = "quick_music_visualizer")
@@ -219,78 +247,223 @@ fun QuickSettingsMusicVisualizer(
       label = "visualizer_pulse",
     )
 
+  val primaryText = trackTitle?.takeIf { it.isNotBlank() } ?: playerLabel ?: "Now Playing"
+  val secondaryText =
+    when {
+      !trackArtist.isNullOrBlank() -> trackArtist
+      !trackTitle.isNullOrBlank() && !playerLabel.isNullOrBlank() -> playerLabel
+      else -> null
+    }
+
+  val waveformActivity by
+    animateFloatAsState(
+      targetValue = if (isPlaying) 1f else 0f,
+      animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+      label = "visualizer_activity",
+    )
+
   Column(
-    modifier = modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
-    verticalArrangement = Arrangement.spacedBy(5.dp),
+    modifier = modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().height(20.dp),
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Box(
+      Row(
         modifier =
-          Modifier.size(20.dp)
-            .clip(CircleShape)
-            .background(accentPrimary.copy(alpha = 0.16f + 0.08f * pulse)),
-        contentAlignment = Alignment.Center,
+          Modifier.weight(1f)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenMediaPlayer)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .testTag("quick_media_open_player_button"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Icon(
-          imageVector = Icons.Rounded.MusicNote,
-          contentDescription = null,
-          tint = accentPrimary,
-          modifier = Modifier.size(12.dp),
-        )
+        if (albumArt != null) {
+          Image(
+            bitmap = albumArt,
+            contentDescription = "Open media player",
+            contentScale = ContentScale.Crop,
+            modifier =
+              Modifier.size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .border(0.75.dp, contentColor.copy(alpha = 0.18f), RoundedCornerShape(11.dp))
+                .testTag("quick_media_album_art"),
+          )
+        } else {
+          Box(
+            modifier =
+              Modifier.size(36.dp)
+                .clip(CircleShape)
+                .background(accentPrimary.copy(alpha = 0.14f + 0.10f * pulse * waveformActivity)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.MusicNote,
+              contentDescription = "Open media player",
+              tint = accentPrimary,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
+
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+          Text(
+            text = primaryText,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("quick_media_player_label"),
+          )
+
+          if (secondaryText != null) {
+            Text(
+              text = secondaryText,
+              fontSize = 10.5.sp,
+              color = contentColor.copy(alpha = 0.72f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.testTag("quick_media_artist_label"),
+            )
+          }
+        }
       }
 
-      Canvas(modifier = Modifier.weight(1f).height(18.dp)) {
-        if (size.width <= 1f || size.height <= 1f) return@Canvas
-        val barCount = 28
-        val spacing = size.width / barCount
-        val barWidth = (spacing * 0.48f).coerceIn(2.dp.toPx(), 3.6.dp.toPx())
-        val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
-        val centerY = size.height / 2f
-
-        for (i in 0 until barCount) {
-          val xNorm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
-          // Taper gently at the left/right edges so the wave breathes naturally
-          val edgeEnvelope = 0.42f + 0.58f * sin(xNorm * PI).toFloat()
-          val w1 = sin(phase * 1f + i * 0.52f)
-          val w2 = cos(phase * 2f - i * 0.87f)
-          val w3 = sin(phase * 3f + i * 1.35f)
-          val energy = ((0.5f + 0.25f * w1 + 0.16f * w2 + 0.09f * w3) * edgeEnvelope).coerceIn(0.16f, 1f)
-
-          val barHeight = (size.height * energy).coerceAtLeast(3.dp.toPx())
-          val barX = i * spacing + (spacing - barWidth) / 2f
-          val barTop = centerY - barHeight / 2f
-          val barColor =
-            lerp(accentPrimary, accentTertiary, (0.5f + 0.5f * sin(xNorm * PI + phase)).toFloat())
-              .copy(alpha = (0.52f + 0.42f * energy).coerceIn(0f, 1f))
-
-          drawRoundRect(
-            color = barColor,
-            topLeft = Offset(barX, barTop),
-            size = Size(barWidth, barHeight),
-            cornerRadius = corner,
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(
+          onClick = onPreviousTrack,
+          modifier = Modifier.testTag("quick_media_prev_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.SkipPrevious,
+            contentDescription = "Previous track",
+            tint = contentColor.copy(alpha = 0.90f),
+            modifier = Modifier.size(20.dp),
+          )
+        }
+        IconButton(
+          onClick = onPlayPause,
+          modifier = Modifier.testTag("quick_media_play_pause_button"),
+        ) {
+          Icon(
+            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = if (isPlaying) "Pause media" else "Play media",
+            tint = accentPrimary,
+            modifier = Modifier.size(22.dp),
+          )
+        }
+        IconButton(
+          onClick = onNextTrack,
+          modifier = Modifier.testTag("quick_media_next_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.SkipNext,
+            contentDescription = "Next track",
+            tint = contentColor.copy(alpha = 0.90f),
+            modifier = Modifier.size(20.dp),
           )
         }
       }
     }
 
-    Box(
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(0.75.dp)
-          .background(
-            Brush.horizontalGradient(
-              listOf(
-                Color.Transparent,
-                contentColor.copy(alpha = 0.14f),
-                Color.Transparent,
+    androidx.compose.animation.AnimatedVisibility(
+      visible = showWaveform,
+      enter =
+        androidx.compose.animation.expandVertically(
+          expandFrom = Alignment.Bottom,
+          animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        ) + androidx.compose.animation.fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing)),
+      exit =
+        androidx.compose.animation.fadeOut(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+          androidx.compose.animation.shrinkVertically(
+            shrinkTowards = Alignment.Bottom,
+            animationSpec = tween(durationMillis = 170, delayMillis = 20, easing = FastOutSlowInEasing),
+          ),
+    ) {
+      MediaWaveformCanvas(
+        phase = phase,
+        activity = waveformActivity,
+        accentPrimary = accentPrimary,
+        accentTertiary = accentTertiary,
+        barCount = 28,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(start = 6.dp, end = 12.dp, bottom = 2.dp)
+            .height(14.dp)
+            .testTag("quick_media_visualizer_waveform"),
+      )
+    }
+
+    if (showBottomDivider) {
+      Box(
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(end = 6.dp)
+            .height(0.75.dp)
+            .background(
+              Brush.horizontalGradient(
+                listOf(
+                  Color.Transparent,
+                  contentColor.copy(alpha = 0.14f),
+                  Color.Transparent,
+                )
               )
             )
-          )
-    )
+      )
+    }
+  }
+}
+
+@Composable
+private fun MediaWaveformCanvas(
+  phase: Float,
+  activity: Float,
+  accentPrimary: Color,
+  accentTertiary: Color,
+  barCount: Int,
+  modifier: Modifier = Modifier,
+) {
+  Canvas(modifier = modifier) {
+    if (size.width <= 1f || size.height <= 1f) return@Canvas
+    val spacing = size.width / barCount
+    val barWidth = (spacing * 0.46f).coerceIn(2.dp.toPx(), 3.2.dp.toPx())
+    val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+    val centerY = size.height / 2f
+    val clampedActivity = activity.coerceIn(0f, 1f)
+
+    for (i in 0 until barCount) {
+      val xNorm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
+      val edgeEnvelope = 0.34f + 0.66f * sin(xNorm * PI).toFloat()
+      val w1 = sin(phase * 1f + i * 0.48f)
+      val w2 = cos(phase * 2f - i * 0.83f)
+      val w3 = sin(phase * 3f + i * 1.29f)
+      val liveEnergy = ((0.50f + 0.25f * w1 + 0.16f * w2 + 0.09f * w3) * edgeEnvelope).coerceIn(0.16f, 1f)
+      val energy = 0.16f + (liveEnergy - 0.16f) * clampedActivity
+
+      val barHeight = (size.height * energy).coerceAtLeast(2.2.dp.toPx())
+      val barX = i * spacing + (spacing - barWidth) / 2f
+      val barTop = centerY - barHeight / 2f
+      val barColor =
+        lerp(accentPrimary, accentTertiary, (0.5f + 0.5f * sin(xNorm * PI + phase * clampedActivity)).toFloat())
+          .copy(alpha = (0.34f + (0.24f + 0.38f * liveEnergy) * clampedActivity).coerceIn(0f, 1f))
+
+      drawRoundRect(
+        color = barColor,
+        topLeft = Offset(barX, barTop),
+        size = Size(barWidth, barHeight),
+        cornerRadius = corner,
+      )
+    }
   }
 }
 

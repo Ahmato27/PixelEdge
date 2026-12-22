@@ -340,6 +340,19 @@ class EdgeLauncherService : Service() {
                 }
               },
               onDismiss = { closeDrawer() },
+              onOpenSidebarSettings = {
+                closeDrawer()
+                val settingsIntent =
+                  Intent(this@EdgeLauncherService, MainActivity::class.java).apply {
+                    putExtra(MainActivity.EXTRA_START_ROUTE, com.example.ui.ROUTE_GESTURE)
+                    addFlags(
+                      Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    )
+                  }
+                runCatching { startActivity(settingsIntent) }
+              },
               openSlidersSignal = openSlidersSignal,
             )
           }

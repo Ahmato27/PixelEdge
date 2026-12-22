@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -62,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -116,6 +119,7 @@ fun SideLauncherOverlay(
   appsRepository: InstalledAppsRepository,
   onLaunchShortcut: (ShortcutItem) -> Unit,
   onDismiss: () -> Unit,
+  onOpenSidebarSettings: () -> Unit = {},
   openSlidersSignal: Int = 0,
   modifier: Modifier = Modifier,
 ) {
@@ -199,7 +203,6 @@ fun SideLauncherOverlay(
         focusManager.clearFocus(force = true)
       }
       if (quickSlidersExpanded) {
-        delay(110L)
         quickSlidersExpanded = false
       }
     }
@@ -229,14 +232,12 @@ fun SideLauncherOverlay(
   val scrimAlpha by
     animateFloatAsState(
       targetValue = targetDim,
-      animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing),
+      animationSpec =
+        tween(
+          durationMillis = if (visible) 230 else 250,
+          easing = FastOutSlowInEasing,
+        ),
       label = "overlay_backdrop_dim",
-    )
-  val lifecycleVisibility by
-    animateFloatAsState(
-      targetValue = if (visible) 1f else 0f,
-      animationSpec = tween(durationMillis = 360),
-      label = "overlay_keepalive",
     )
 
   // Drag-back-to-edge & bottom-gesture-bar swipe-up dismissal state
@@ -265,39 +266,76 @@ fun SideLauncherOverlay(
   val rawReverseProgress =
     (maxOf(abs(animatedDismissOffset), animatedSwipeUpOffset) / reverseDistancePx).coerceIn(0f, 1f)
 
-  // Unified reverse progress shared by drag-back-to-edge, bottom swipe-up, flick release, tap-outside, and back press
-  var lastLiveReverse by remember { mutableFloatStateOf(0f) }
-  var hasArmedExit by remember { mutableStateOf(false) }
-  val exitReverseAnim = remember { Animatable(0f) }
+  // Unified pill-origin reveal (0f = collapsed at pill, 1f = fully open) + dedicated smooth fade
+  val revealAnim = remember { Animatable(0f) }
+  val containerFadeAnim = remember { Animatable(0f) }
+  val currentReveal =
+    if (visible) {
+      (revealAnim.value * (1f - rawReverseProgress * 0.34f)).coerceIn(0f, 1f)
+    } else {
+      revealAnim.value.coerceIn(0f, 1f)
+    }
+  val currentFade =
+    if (visible) {
+      (containerFadeAnim.value * (1f - rawReverseProgress * 0.45f)).coerceIn(0f, 1f)
+    } else {
+      containerFadeAnim.value.coerceIn(0f, 1f)
+    }
+  var lastLiveReveal by remember { mutableFloatStateOf(0f) }
+  var lastLiveFade by remember { mutableFloatStateOf(0f) }
 
   SideEffect {
     if (visible) {
-      lastLiveReverse = rawReverseProgress
+      lastLiveReveal = currentReveal
+      lastLiveFade = currentFade
     }
   }
 
   LaunchedEffect(visible) {
     if (visible) {
-      hasArmedExit = false
       swipeDismissOffsetPx = 0f
       swipeUpDismissPx = 0f
       isBottomSwipeDragging = false
-      exitReverseAnim.snapTo(0f)
+      val openSpec: AnimationSpec<Float> =
+        when (config.sidebarOpenAnimation) {
+          SidebarOpenAnimation.WATER_DROP ->
+            tween(durationMillis = 270, easing = FastOutSlowInEasing)
+          SidebarOpenAnimation.BUBBLE_POP ->
+            spring(dampingRatio = 0.82f, stiffness = 410f)
+          SidebarOpenAnimation.ELASTIC_GLIDE ->
+            spring(dampingRatio = 0.88f, stiffness = 395f)
+          SidebarOpenAnimation.FAN_BLOOM ->
+            tween(durationMillis = 265, easing = FastOutSlowInEasing)
+          SidebarOpenAnimation.SOFT_FADE ->
+            tween(durationMillis = 260, easing = FastOutSlowInEasing)
+          SidebarOpenAnimation.GENTLE_RISE ->
+            tween(durationMillis = 265, easing = FastOutSlowInEasing)
+        }
+      launch {
+        containerFadeAnim.animateTo(
+          targetValue = 1f,
+          animationSpec = tween(durationMillis = 225, easing = FastOutSlowInEasing),
+        )
+      }
+      revealAnim.animateTo(1f, openSpec)
     } else {
-      val start = lastLiveReverse.coerceIn(0f, 1f)
-      exitReverseAnim.snapTo(start)
-      hasArmedExit = true
-      val remainingMs = ((1f - start) * 250f).roundToInt().coerceIn(85, 250)
-      exitReverseAnim.animateTo(1f, tween(remainingMs, easing = FastOutSlowInEasing))
+      val startReveal = lastLiveReveal.coerceIn(0f, 1f)
+      val startFade = lastLiveFade.coerceIn(0f, 1f)
+      revealAnim.snapTo(startReveal)
+      containerFadeAnim.snapTo(startFade)
+      val revealDurationMs = (startReveal * 270f).roundToInt().coerceIn(90, 270)
+      val fadeDurationMs = (startFade * 245f).roundToInt().coerceIn(90, 245)
+      launch {
+        containerFadeAnim.animateTo(
+          targetValue = 0f,
+          animationSpec = tween(durationMillis = fadeDurationMs, easing = FastOutSlowInEasing),
+        )
+      }
+      revealAnim.animateTo(0f, tween(revealDurationMs, easing = FastOutSlowInEasing))
     }
   }
 
-  val dismissProgress =
-    when {
-      visible -> rawReverseProgress
-      hasArmedExit -> exitReverseAnim.value
-      else -> lastLiveReverse
-    }
+  val dismissProgress = if (visible) rawReverseProgress else (1f - currentReveal).coerceIn(0f, 1f)
 
   val dragBackToEdgeModifier =
     Modifier.pointerInput(activeEdgeSide, config.hapticFeedback, visible) {
@@ -416,23 +454,29 @@ fun SideLauncherOverlay(
     }
 
   val effectiveScrimAlpha = scrimAlpha * (1f - dismissProgress * 0.85f)
-  val hideSidebarForOverlayPanel = weekEventsExpanded || isSearchExpanded
+  var sidebarTooTightForControls by remember { mutableStateOf(false) }
+  val hideSidebarForOverlayPanel = weekEventsExpanded || isSearchExpanded || sidebarTooTightForControls
 
   val sidebarCalendarAlpha by
     animateFloatAsState(
       targetValue = if (hideSidebarForOverlayPanel) 0f else 1f,
       animationSpec =
         tween(
-          durationMillis = if (hideSidebarForOverlayPanel) 160 else 210,
-          delayMillis = if (hideSidebarForOverlayPanel) 0 else 35,
+          durationMillis = if (hideSidebarForOverlayPanel) 130 else 210,
+          delayMillis = if (hideSidebarForOverlayPanel) 0 else 70,
           easing = FastOutSlowInEasing,
         ),
       label = "sidebar_calendar_alpha",
     )
   val sidebarCalendarScale by
     animateFloatAsState(
-      targetValue = if (hideSidebarForOverlayPanel) 0.97f else 1f,
-      animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+      targetValue = if (hideSidebarForOverlayPanel) 0.965f else 1f,
+      animationSpec =
+        tween(
+          durationMillis = if (hideSidebarForOverlayPanel) 140 else 210,
+          delayMillis = if (hideSidebarForOverlayPanel) 0 else 70,
+          easing = FastOutSlowInEasing,
+        ),
       label = "sidebar_calendar_scale",
     )
 
@@ -454,7 +498,21 @@ fun SideLauncherOverlay(
   val extraImeBottomPx = (imeBottomPx - navBottomPx - windowShrinkPx).coerceAtLeast(0)
   val extraImeBottomDp = with(density) { extraImeBottomPx.toDp() }
 
-  if (visible || lifecycleVisibility > 0.01f || scrimAlpha > 0.005f) {
+  if (visible || revealAnim.value > 0.002f || containerFadeAnim.value > 0.002f || scrimAlpha > 0.002f) {
+    val pillPivotX = if (isLeft) 0f else 1f
+    val pillPivotY = activeVerticalPos
+    val minPillScale =
+      when (config.sidebarOpenAnimation) {
+        SidebarOpenAnimation.WATER_DROP,
+        SidebarOpenAnimation.BUBBLE_POP -> 0.14f
+        SidebarOpenAnimation.ELASTIC_GLIDE,
+        SidebarOpenAnimation.FAN_BLOOM -> 0.16f
+        SidebarOpenAnimation.GENTLE_RISE -> 0.20f
+        SidebarOpenAnimation.SOFT_FADE -> 0.28f
+      }
+    val containerScale = minPillScale + (1f - minPillScale) * currentReveal
+    val containerAlpha = currentFade
+
     Box(
       modifier =
         modifier
@@ -500,6 +558,15 @@ fun SideLauncherOverlay(
         )
       }
 
+      Box(
+        modifier =
+          Modifier.fillMaxSize().graphicsLayer {
+            transformOrigin = TransformOrigin(pillPivotX, pillPivotY)
+            scaleX = containerScale
+            scaleY = containerScale
+            alpha = containerAlpha
+          }
+      ) {
       BoxWithConstraints(
         modifier =
           Modifier.fillMaxSize()
@@ -521,9 +588,16 @@ fun SideLauncherOverlay(
           if (showBottomHorizontalSliders) 50.dp + (if (quickDockActualDp > 0.dp) 10.dp else 0.dp)
           else 0.dp
         val searchDockReserve = if (config.showOverlaySearchBar) 60.dp else 0.dp
-        val collapsedBottomReserve = collapsedSlidersDp + quickDockActualDp + searchDockReserve + 14.dp
+        val fallbackCollapsedBottomReserve =
+          collapsedSlidersDp + quickDockActualDp + searchDockReserve + 14.dp
+        val measuredDockForEventsDp =
+          if (bottomDockContentHeightPx > 0 && !quickSlidersExpanded && !isSearchExpanded) {
+            with(density) { bottomDockContentHeightPx.toDp() }
+          } else {
+            fallbackCollapsedBottomReserve
+          }
         val maxCalendarHeaderAreaHeight =
-          (maxHeight - collapsedBottomReserve - 18.dp).coerceAtLeast(220.dp)
+          (maxHeight - measuredDockForEventsDp - 24.dp).coerceAtLeast(180.dp)
 
         val topReserve =
           when {
@@ -543,7 +617,7 @@ fun SideLauncherOverlay(
         val fallbackBottomReserve by
           animateDpAsState(
             targetValue = targetBottomReserve,
-            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             label = "sidebar_bottom_reserve",
           )
         val measuredDockContentDp = with(density) { bottomDockContentHeightPx.toDp() }
@@ -553,7 +627,14 @@ fun SideLauncherOverlay(
           } else {
             (fallbackBottomReserve - 4.dp).coerceAtLeast(20.dp)
           }
-        val maxSidebarHeight = (maxHeight - topReserve - gridBottomPadding - 4.dp).coerceIn(140.dp, 560.dp)
+        val rawAvailableSidebarHeight = maxHeight - topReserve - gridBottomPadding - 4.dp
+        val isTooTight = rawAvailableSidebarHeight < 128.dp
+        SideEffect {
+          if (sidebarTooTightForControls != isTooTight) {
+            sidebarTooTightForControls = isTooTight
+          }
+        }
+        val maxSidebarHeight = rawAvailableSidebarHeight.coerceIn(0.dp, 560.dp)
 
         val enterAnim =
           overlayRegionEnterTransition(
@@ -561,12 +642,16 @@ fun SideLauncherOverlay(
             animation = config.sidebarOpenAnimation,
             isLeft = isLeft,
             verticalFraction = activeVerticalPos,
-            isCentered = true,
+            isCentered = false,
           )
 
-        // Hold parent visible until all per-item reverse animations complete cleanly to alpha 0f
         val exitAnim =
-          fadeOut(tween(durationMillis = 70, delayMillis = 280, easing = FastOutSlowInEasing))
+          overlayRegionExitTransition(
+            region = OverlayUiRegion.SIDEBAR,
+            animation = config.sidebarOpenAnimation,
+            isLeft = isLeft,
+            verticalFraction = activeVerticalPos,
+          )
 
         AnimatedVisibility(
           visible = visible,
@@ -583,8 +668,8 @@ fun SideLauncherOverlay(
         ) {
           val sidebarSlideModifier =
             Modifier.graphicsLayer {
-                translationX = animatedDismissOffset * 0.38f
-                translationY = -animatedSwipeUpOffset * 0.28f
+                translationX = animatedDismissOffset * 0.22f
+                translationY = -animatedSwipeUpOffset * 0.16f
                 scaleX = sidebarCalendarScale
                 scaleY = sidebarCalendarScale
                 alpha = sidebarCalendarAlpha
@@ -604,22 +689,24 @@ fun SideLauncherOverlay(
               .then(dragBackToEdgeModifier)
 
           Box(modifier = sidebarSlideModifier) {
-            CenteredGridSidebar(
-              config = config,
-              maxSidebarHeight = maxSidebarHeight,
-              shortcuts = shortcuts,
-              pagesCount = pages.size,
-              selectedPageIndex = selectedPageIndex,
-              onSelectPage = { selectedPageIndex = it },
-              surfaceBrush = surfaceBrush,
-              borderColor = borderColor,
-              contentColor = contentColor,
-              accentPrimary = accentPrimary,
-              isLiquidGlass = isLiquidGlass,
-              dismissProgress = dismissProgress,
-              appsRepository = appsRepository,
-              onLaunchShortcut = onLaunchShortcut,
-            )
+            if (sidebarCalendarAlpha > 0.01f) {
+              CenteredGridSidebar(
+                config = config,
+                maxSidebarHeight = maxSidebarHeight,
+                shortcuts = shortcuts,
+                pagesCount = pages.size,
+                selectedPageIndex = selectedPageIndex,
+                onSelectPage = { selectedPageIndex = it },
+                surfaceBrush = surfaceBrush,
+                borderColor = borderColor,
+                contentColor = contentColor,
+                accentPrimary = accentPrimary,
+                isLiquidGlass = isLiquidGlass,
+                dismissProgress = 0f,
+                appsRepository = appsRepository,
+                onLaunchShortcut = onLaunchShortcut,
+              )
+            }
           }
         }
 
@@ -631,7 +718,7 @@ fun SideLauncherOverlay(
           contentColor = contentColor,
           surfaceBrush = surfaceBrush,
           borderColor = borderColor,
-          dismissProgress = dismissProgress,
+          dismissProgress = 0f,
           weekEventsExpanded = weekEventsExpanded,
           onWeekEventsExpandedChange = { weekEventsExpanded = it },
           maxExpandedAreaHeight = maxCalendarHeaderAreaHeight,
@@ -670,13 +757,13 @@ fun SideLauncherOverlay(
             enter =
               expandVertically(
                 expandFrom = Alignment.Bottom,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-              ) + fadeIn(tween(durationMillis = 190, delayMillis = 20, easing = FastOutSlowInEasing)),
+                animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+              ) + fadeIn(tween(durationMillis = 190, delayMillis = 65, easing = FastOutSlowInEasing)),
             exit =
-              fadeOut(tween(durationMillis = 140, easing = FastOutSlowInEasing)) +
+              fadeOut(tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
                 shrinkVertically(
                   shrinkTowards = Alignment.Bottom,
-                  animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                  animationSpec = tween(durationMillis = 180, delayMillis = 20, easing = FastOutSlowInEasing),
                 ),
           ) {
             Column(
@@ -695,7 +782,7 @@ fun SideLauncherOverlay(
                   contentColor = contentColor,
                   surfaceBrush = surfaceBrush,
                   borderColor = borderColor,
-                  dismissProgress = dismissProgress,
+                  dismissProgress = 0f,
                   isLeft = isLeft,
                   verticalFraction = activeVerticalPos,
                   onToggleExpanded = {
@@ -716,7 +803,7 @@ fun SideLauncherOverlay(
                 contentColor = contentColor,
                 surfaceBrush = surfaceBrush,
                 borderColor = borderColor,
-                dismissProgress = dismissProgress,
+                dismissProgress = 0f,
                 isLeft = isLeft,
                 verticalFraction = activeVerticalPos,
                 onToggleExecuted = { _, isInstant ->
@@ -746,14 +833,16 @@ fun SideLauncherOverlay(
             contentColor = contentColor,
             surfaceBrush = surfaceBrush,
             borderColor = borderColor,
-            dismissProgress = dismissProgress,
+            dismissProgress = 0f,
             isLeft = isLeft,
             verticalFraction = activeVerticalPos,
             maxResultsHeight =
               (availableHeight - extraImeBottomDp - 104.dp).coerceIn(140.dp, 460.dp),
             onDismissOverlay = onDismiss,
+            onOpenSidebarSettings = onOpenSidebarSettings,
           )
         }
+      }
       }
 
       // Subtle bottom-center ambient charging flow anchored at the device port
@@ -862,6 +951,13 @@ private fun CenteredGridItem(
     }
   }
 
+  val appBadgeCounts by AppNotificationBadgeStore.badgeCounts.collectAsState()
+  val badgeCount =
+    if (config.showAppNotificationBadges && item.type == com.example.model.ShortcutType.APP) {
+      appBadgeCounts[item.targetPackage] ?: 0
+    } else {
+      0
+    }
   val containerShape = RoundedCornerShape(OVERLAY_CONTAINER_CORNER)
   val isBoard = config.sidebarLayoutStyle == SidebarLayoutStyle.CENTERED_BOARD
   val isTiles = config.sidebarLayoutStyle == SidebarLayoutStyle.CENTERED_TILES
@@ -934,6 +1030,8 @@ private fun CenteredGridItem(
             iconShape = config.iconShape,
             appsRepository = appsRepository,
             size = if (config.showLabels) 42.dp else 46.dp,
+            showNotificationBadge = config.showAppNotificationBadges,
+            badgeCount = badgeCount,
           )
           if (config.showLabels) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -971,6 +1069,8 @@ private fun CenteredGridItem(
               iconShape = config.iconShape,
               appsRepository = appsRepository,
               size = 30.dp,
+              showNotificationBadge = config.showAppNotificationBadges,
+              badgeCount = badgeCount,
             )
           }
           if (config.showLabels) {
@@ -1011,6 +1111,8 @@ private fun CenteredGridItem(
             iconShape = config.iconShape,
             appsRepository = appsRepository,
             size = 38.dp,
+            showNotificationBadge = config.showAppNotificationBadges,
+            badgeCount = badgeCount,
           )
           if (config.showLabels) {
             Spacer(modifier = Modifier.width(10.dp))
@@ -1105,7 +1207,7 @@ private fun CenteredGridSidebar(
         LazyColumn(
           verticalArrangement = Arrangement.spacedBy(10.dp),
           contentPadding = PaddingValues(12.dp),
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().testTag("centered_grid_list"),
         ) {
           itemsIndexed(rows) { rowIdx, rowItems ->
             Row(
@@ -1140,7 +1242,7 @@ private fun CenteredGridSidebar(
       LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 6.dp, bottom = 2.dp),
-        modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().testTag("centered_grid_list"),
       ) {
         itemsIndexed(rows) { rowIdx, rowItems ->
           Row(

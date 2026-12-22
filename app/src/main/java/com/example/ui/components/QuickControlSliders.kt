@@ -336,13 +336,13 @@ fun CollapsibleHorizontalSlidersCard(
         enter =
           expandVertically(
             expandFrom = Alignment.Bottom,
-            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-          ) + fadeIn(animationSpec = tween(200, delayMillis = 35, easing = FastOutSlowInEasing)),
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+          ) + fadeIn(animationSpec = tween(durationMillis = 185, delayMillis = 50, easing = FastOutSlowInEasing)),
         exit =
-          fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing)) +
+          fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
             shrinkVertically(
               shrinkTowards = Alignment.Bottom,
-              animationSpec = tween(240, easing = FastOutSlowInEasing),
+              animationSpec = tween(durationMillis = 200, delayMillis = 25, easing = FastOutSlowInEasing),
             ),
       ) {
         Column(

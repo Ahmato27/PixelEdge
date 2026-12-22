@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +79,7 @@ import com.example.ui.components.sidebarSurfaceBrush
 fun SearchSettingsScreen(
   config: EdgeLauncherConfig,
   onUpdateShowOverlaySearchBar: (Boolean) -> Unit,
+  onUpdateShowSearchSettingsShortcut: (Boolean) -> Unit,
   onUpdateSearchIncludeApps: (Boolean) -> Unit,
   onUpdateSearchIncludeShortcuts: (Boolean) -> Unit,
   onUpdateSearchIncludeSettings: (Boolean) -> Unit,
@@ -323,6 +329,15 @@ fun SearchSettingsScreen(
             )
             GroupDivider()
             ExpressiveToggleRow(
+              title = "Sidebar Settings Shortcut",
+              description =
+                "Adds a small circular settings button at the bottom right of the search bar.",
+              checked = config.showSearchSettingsShortcut,
+              onCheckedChange = onUpdateShowSearchSettingsShortcut,
+              testTag = "search_settings_shortcut_switch",
+            )
+            GroupDivider()
+            ExpressiveToggleRow(
               title = "Auto-Focus Keyboard on Open",
               description = "Automatically opens the keyboard as soon as the overlay appears.",
               checked = config.searchAutoFocusOnOpen,
@@ -419,28 +434,66 @@ private fun SearchBarLivePreviewCard(
             }
           }
 
-          Surface(
-            shape = RoundedCornerShape(OVERLAY_CONTAINER_CORNER),
-            color = Color.Transparent,
-            modifier =
-              Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(OVERLAY_CONTAINER_CORNER))
-                .background(surfaceBrush)
-                .liquidGlassOverlay(isLiquidGlass, accentPrimary, OVERLAY_CONTAINER_CORNER_DP)
-                .border(1.dp, borderColor, RoundedCornerShape(OVERLAY_CONTAINER_CORNER)),
+          val density = LocalDensity.current
+          var previewHeightPx by remember { mutableIntStateOf(0) }
+          val measuredHeightDp = with(density) { previewHeightPx.toDp() }
+          val settingsButtonSize =
+            if (previewHeightPx > 0) measuredHeightDp.coerceAtLeast(48.dp) else 48.dp
+          val effectiveCornerDp =
+            if (previewHeightPx > 0) {
+              (measuredHeightDp.value / 2f).coerceAtLeast(OVERLAY_CONTAINER_CORNER_DP)
+            } else {
+              OVERLAY_CONTAINER_CORNER_DP
+            }
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Box(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-              contentAlignment = Alignment.Center,
+            Surface(
+              shape = CircleShape,
+              color = Color.Transparent,
+              modifier =
+                Modifier.weight(1f)
+                  .heightIn(min = 48.dp)
+                  .onSizeChanged { previewHeightPx = it.height }
+                  .clip(CircleShape)
+                  .background(surfaceBrush)
+                  .liquidGlassOverlay(isLiquidGlass, accentPrimary, effectiveCornerDp)
+                  .border(1.dp, borderColor, CircleShape),
             ) {
-              Text(
-                text = "Search",
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                color = contentColor.copy(alpha = 0.72f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-              )
+              Box(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "Search",
+                  fontWeight = FontWeight.Medium,
+                  fontSize = 14.sp,
+                  color = contentColor.copy(alpha = 0.72f),
+                  textAlign = TextAlign.Center,
+                  maxLines = 1,
+                )
+              }
+            }
+            if (config.showSearchSettingsShortcut) {
+              Box(
+                modifier =
+                  Modifier.size(settingsButtonSize)
+                    .clip(CircleShape)
+                    .background(surfaceBrush)
+                    .liquidGlassOverlay(isLiquidGlass, accentPrimary, effectiveCornerDp)
+                    .border(1.dp, borderColor, CircleShape),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Settings,
+                  contentDescription = null,
+                  tint = contentColor.copy(alpha = 0.85f),
+                  modifier = Modifier.size(20.dp),
+                )
+              }
             }
           }
         }

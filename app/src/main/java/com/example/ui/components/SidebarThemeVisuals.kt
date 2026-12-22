@@ -285,17 +285,17 @@ fun overlayRegionEnterTransition(
       when (region) {
         OverlayUiRegion.SIDEBAR ->
           scaleIn(
-            initialScale = if (isCentered) 0.84f else 0.76f,
+            initialScale = if (isCentered) 0.84f else 0.78f,
             transformOrigin =
               TransformOrigin(
                 if (isCentered) 0.5f else edgeOriginX,
                 if (isCentered) 0.5f else verticalFraction,
               ),
             animationSpec = smoothSpring,
-          ) + fadeIn(tween(145, easing = FastOutSlowInEasing))
+          ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
         OverlayUiRegion.TOP_HEADER ->
           scaleIn(
-            initialScale = 0.91f,
+            initialScale = 0.92f,
             transformOrigin = TransformOrigin(edgeBiasX, 0.25f),
             animationSpec = smoothSpring,
           ) +
@@ -303,11 +303,11 @@ fun overlayRegionEnterTransition(
               initialOffsetX = { 14 * dirSign },
               animationSpec = smoothOffsetSpring,
             ) +
-            fadeIn(tween(145, easing = FastOutSlowInEasing))
+            fadeIn(tween(200, easing = FastOutSlowInEasing))
         OverlayUiRegion.BOTTOM_SLIDERS,
         OverlayUiRegion.BOTTOM_DOCK ->
           scaleIn(
-            initialScale = 0.91f,
+            initialScale = 0.92f,
             transformOrigin =
               TransformOrigin(
                 edgeBiasX,
@@ -319,7 +319,7 @@ fun overlayRegionEnterTransition(
               initialOffsetX = { 14 * dirSign },
               animationSpec = smoothOffsetSpring,
             ) +
-            fadeIn(tween(145, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+            fadeIn(tween(200, delayMillis = regionDelay, easing = FastOutSlowInEasing))
       }
 
     SidebarOpenAnimation.BUBBLE_POP ->
@@ -327,7 +327,7 @@ fun overlayRegionEnterTransition(
         initialScale = if (region == OverlayUiRegion.SIDEBAR) 0.90f else 0.88f,
         transformOrigin = TransformOrigin(0.5f, 0.5f),
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 460f),
-      ) + fadeIn(tween(135, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+      ) + fadeIn(tween(190, delayMillis = regionDelay, easing = FastOutSlowInEasing))
 
     SidebarOpenAnimation.ELASTIC_GLIDE ->
       when (region) {
@@ -338,14 +338,14 @@ fun overlayRegionEnterTransition(
               dist * dirSign
             },
             animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
-          ) + fadeIn(tween(135, easing = FastOutSlowInEasing))
+          ) + fadeIn(tween(190, easing = FastOutSlowInEasing))
         OverlayUiRegion.TOP_HEADER,
         OverlayUiRegion.BOTTOM_SLIDERS,
         OverlayUiRegion.BOTTOM_DOCK ->
           slideInHorizontally(
             initialOffsetX = { full -> (full / 4).coerceAtLeast(32) * dirSign },
             animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
-          ) + fadeIn(tween(135, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+          ) + fadeIn(tween(190, delayMillis = regionDelay, easing = FastOutSlowInEasing))
       }
 
     SidebarOpenAnimation.FAN_BLOOM ->
@@ -359,7 +359,7 @@ fun overlayRegionEnterTransition(
                 if (isCentered) 0.5f else verticalFraction,
               ),
             animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
-          ) + fadeIn(tween(150, easing = FastOutSlowInEasing))
+          ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
         OverlayUiRegion.TOP_HEADER ->
           slideInVertically(
             initialOffsetY = { -14 },
@@ -374,7 +374,7 @@ fun overlayRegionEnterTransition(
               transformOrigin = TransformOrigin(edgeBiasX, 1f),
               animationSpec = smoothSpring,
             ) +
-            fadeIn(tween(150, easing = FastOutSlowInEasing))
+            fadeIn(tween(200, easing = FastOutSlowInEasing))
         OverlayUiRegion.BOTTOM_SLIDERS,
         OverlayUiRegion.BOTTOM_DOCK ->
           slideInVertically(
@@ -390,14 +390,14 @@ fun overlayRegionEnterTransition(
               transformOrigin = TransformOrigin(edgeBiasX, 0f),
               animationSpec = smoothSpring,
             ) +
-            fadeIn(tween(150, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+            fadeIn(tween(200, delayMillis = regionDelay, easing = FastOutSlowInEasing))
       }
 
     SidebarOpenAnimation.SOFT_FADE ->
       slideInHorizontally(
         initialOffsetX = { 12 * dirSign },
-        animationSpec = tween(195, delayMillis = regionDelay, easing = FastOutSlowInEasing),
-      ) + fadeIn(tween(195, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+        animationSpec = tween(220, delayMillis = regionDelay, easing = FastOutSlowInEasing),
+      ) + fadeIn(tween(220, delayMillis = regionDelay, easing = FastOutSlowInEasing))
 
     SidebarOpenAnimation.GENTLE_RISE ->
       slideInVertically(
@@ -416,7 +416,7 @@ fun overlayRegionEnterTransition(
           transformOrigin = TransformOrigin(0.5f, 0.5f),
           animationSpec = spring(dampingRatio = 0.88f, stiffness = 430f),
         ) +
-        fadeIn(tween(165, delayMillis = regionDelay, easing = FastOutSlowInEasing))
+        fadeIn(tween(205, delayMillis = regionDelay, easing = FastOutSlowInEasing))
   }
 }
 
@@ -426,68 +426,6 @@ fun overlayRegionExitTransition(
   isLeft: Boolean,
   verticalFraction: Float,
 ): ExitTransition {
-  val dirSign = if (isLeft) -1 else 1
-  val edgeBiasX = if (isLeft) 0.14f else 0.86f
-  val exitSpec = tween<Float>(180, easing = FastOutSlowInEasing)
-
-  return when (animation) {
-    SidebarOpenAnimation.WATER_DROP ->
-      scaleOut(
-        targetScale = 0.90f,
-        transformOrigin =
-          TransformOrigin(
-            edgeBiasX,
-            when (region) {
-              OverlayUiRegion.TOP_HEADER -> 0.25f
-              OverlayUiRegion.SIDEBAR -> verticalFraction
-              OverlayUiRegion.BOTTOM_SLIDERS -> 0.85f
-              OverlayUiRegion.BOTTOM_DOCK -> 1f
-            },
-          ),
-        animationSpec = exitSpec,
-      ) +
-        slideOutHorizontally(
-          targetOffsetX = { 14 * dirSign },
-          animationSpec = tween(180, easing = FastOutSlowInEasing),
-        ) +
-        fadeOut(tween(160, easing = FastOutSlowInEasing))
-
-    SidebarOpenAnimation.BUBBLE_POP ->
-      scaleOut(
-        targetScale = 0.88f,
-        transformOrigin = TransformOrigin(0.5f, 0.5f),
-        animationSpec = exitSpec,
-      ) + fadeOut(tween(160, easing = FastOutSlowInEasing))
-
-    SidebarOpenAnimation.ELASTIC_GLIDE ->
-      slideOutHorizontally(
-        targetOffsetX = { full -> (full / 4).coerceAtLeast(32) * dirSign },
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-      ) + fadeOut(tween(160, easing = FastOutSlowInEasing))
-
-    SidebarOpenAnimation.FAN_BLOOM ->
-      slideOutVertically(
-        targetOffsetY = { if (region == OverlayUiRegion.TOP_HEADER) -14 else 16 },
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-      ) +
-        scaleOut(
-          targetScale = 0.93f,
-          transformOrigin =
-            TransformOrigin(edgeBiasX, if (region == OverlayUiRegion.TOP_HEADER) 1f else 0f),
-          animationSpec = exitSpec,
-        ) +
-        fadeOut(tween(160, easing = FastOutSlowInEasing))
-
-    SidebarOpenAnimation.SOFT_FADE ->
-      slideOutHorizontally(
-        targetOffsetX = { 12 * dirSign },
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-      ) + fadeOut(tween(180, easing = FastOutSlowInEasing))
-
-    SidebarOpenAnimation.GENTLE_RISE ->
-      slideOutVertically(
-        targetOffsetY = { 16 },
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-      ) + fadeOut(tween(160, easing = FastOutSlowInEasing))
-  }
+  // Progressive smooth fade-out paired with the outer pill-origin collapse so dismissal never cuts off abruptly
+  return fadeOut(tween(durationMillis = 220, delayMillis = 15, easing = FastOutSlowInEasing))
 }
